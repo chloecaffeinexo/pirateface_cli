@@ -83,7 +83,9 @@ class Lease:
                     raise LeaseLost(f"the site has been unreachable for {minutes} minutes")
                 raise LeaseLost(f"the lease could not be renewed for {minutes} minutes (last answer: {status})")
             return status  # within the grace window: keep renewing on the timer
-        raise LeaseLost(f"lease lost ({status}): {(body or {}).get('error', 'request failed')}")
+        # A body the site sent is JSON it chose: a string, list or number is reportable but has no fields.
+        error = body.get("error", "request failed") if isinstance(body, dict) else "request failed"
+        raise LeaseLost(f"lease lost ({status}): {error}")
 
     def note(self, n):
         self.done += n

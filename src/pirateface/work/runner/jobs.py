@@ -175,7 +175,7 @@ def _work_once(
     if site.transient(status):
         raise WorkUnreachable(f"lease refused ({status}): {_said(job, 'request failed')}")
     if status != 200:
-        raise user.SeedError(f"lease refused ({status}): {(job or {}).get('error', 'request failed')}")
+        raise user.SeedError(f"lease refused ({status}): {_said(job, 'request failed')}")
     return _process_job(job, key, trackers, name, max_bytes, max_download_rate, connections, threads=threads, post=post)
 
 
