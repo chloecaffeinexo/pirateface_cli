@@ -85,9 +85,11 @@ def plan_cache():
                 missing += is_lfs and not (gguf and p.endswith(".gguf"))
                 continue
             # The snapshot link names the blob by its hash; huggingface_hub 2.x links that blob on to a
-            # shared store under another name, so follow one level only.
+            # shared store under another name, so follow one level only. A real file (symlinks off, or a
+            # cache that stores small files directly) has no blob name to compare, and is left to the
+            # submit path's own SHA-256 check rather than counted as differing here.
             blob = local.readlink() if local.is_symlink() else local.resolve()
-            bad += blob.name != want
+            bad += local.is_symlink() and blob.name != want
         need = hub.required_file(lic, licenses)
         if bad:
             yield row(PlanStatus.SKIP, f"{bad} files differ from Hugging Face", size)
