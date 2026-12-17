@@ -324,7 +324,7 @@ class OwnTorrent(_Case):
         stub.handle_recheck = async_recheck
         with _Server(stub):
             qbt = QBittorrent()
-            real_find = qbt.find
+            real_find = qbt.find_by_hash
             polls = {"n": 0}
 
             def advancing_find(*ids):
@@ -338,7 +338,7 @@ class OwnTorrent(_Case):
                 return row
 
             with (
-                mock.patch.object(qbt, "find", side_effect=advancing_find),
+                mock.patch.object(qbt, "find_by_hash", side_effect=advancing_find),
                 mock.patch("pirateface.seed.clients.qbittorrent.time.sleep"),
             ):
                 status = qbt.add_paused_and_recheck(DATA, pathlib.Path("/seeds/dest"), V1, timeout=5)

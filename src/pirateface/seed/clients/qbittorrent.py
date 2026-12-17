@@ -103,6 +103,28 @@ class QBittorrent:
     def has(self, infohash):
         return self.find(infohash) is not None
 
+    def find_by_hash(self, *ids):
+        """The client's entry whose torrent hash is one of ids, or None: one server-filtered
+        torrents/info call instead of the whole list. qBittorrent filters on the torrent's own hash
+        (v1 for a v1-only torrent, the v2 hash cut to 40 digits otherwise), so the ids must include
+        it; infohash_v1/_v2 are matched on the answer, as find() does. For the poll loops around an
+        add: a mirror client holds tens of thousands of torrents, and the whole list per poll is
+        megabytes every fraction of a second."""
+        wanted = {str(i).casefold() for i in ids if str(i).strip("0")}
+        if not wanted:
+            return None
+        found = json.loads(
+            self.call("torrents/info?hashes=" + "|".join(urllib.parse.quote(i, safe="") for i in sorted(wanted)))
+        )
+        return next(
+            (
+                t
+                for t in found
+                if wanted.intersection(str(t.get(k, "")).casefold() for k in ("hash", "infohash_v1", "infohash_v2"))
+            ),
+            None,
+        )
+
     def _start(self, torrent_hash):
         try:
             self.call("torrents/start", {"hashes": torrent_hash})
@@ -189,10 +211,10 @@ class QBittorrent:
     def _wait_for_added(self, ids, timeout=30):
         """Poll until the client reports an added torrent, or raise after `timeout` seconds."""
         deadline = time.monotonic() + timeout
-        added = self.find(*ids)
+        added = self.find_by_hash(*ids)
         while not added and time.monotonic() < deadline:
             time.sleep(0.5)
-            added = self.find(*ids)
+            added = self.find_by_hash(*ids)
         if not added:
             raise RuntimeError("qBittorrent did not report the added torrent")
         return added
@@ -212,7 +234,7 @@ class QBittorrent:
         start_grace = now + min(self._RECHECK_START_GRACE, timeout)
         saw_checking = False
         while now < deadline:
-            current = self.find(*ids, torrent_hash)
+            current = self.find_by_hash(*ids, torrent_hash)
             if not current:
                 raise RuntimeError("qBittorrent removed the torrent during its recheck")
             state = current.get("state", "").casefold()
@@ -243,7 +265,7 @@ class QBittorrent:
         """
         _, _, v2, _ = package.info(data)
         ids = [h for h in (v1, v2, v2[:40] if v2 else None) if h and h.strip("0")]
-        if existing := self.find(*ids):
+        if existing := self.find_by_hash(*ids):
             raise _already(existing)
         try:
             ids.extend(self.add(data, save_dir, paused=True, stopped=True))
