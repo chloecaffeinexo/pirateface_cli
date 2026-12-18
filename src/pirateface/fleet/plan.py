@@ -9,9 +9,10 @@ from dataclasses import dataclass
 from pirateface.client.api import request
 from pirateface.config import API
 
-# One file root is ~65 bytes in the holding parameter, and a query string past what stands in front
-# of the site accepts is refused (414/520), which every plan fetch would then read as an outage.
-MAX_HOLDING_BYTES = 8_000
+# A query string past what stands in front of the site accepts is refused (414/520), which every plan
+# fetch would then read as an outage. The budget is the whole encoded URL, not the raw roots: urlencode
+# turns each separator into %2C, so measuring the joined string undercounts by two bytes per root.
+MAX_PLAN_URL_BYTES = 8_000
 
 
 class Unavailable(Exception):
@@ -85,20 +86,37 @@ def _parse(body):
     )
 
 
+def _plan_url(budget_bytes, holding):
+    """The plan URL for budget_bytes and the held roots. Roots are kept while the *encoded* URL fits
+    MAX_PLAN_URL_BYTES, measured by building the real URL, so the separator expansion, `holding=`, the
+    other parameters, the path and the query mark are all counted rather than assumed.
+
+    Truncation is reported, never silent: a dropped root is also missing from the server's evict advice,
+    so a node that hits this needs to know. An empty `holding=` is never sent.
+    """
+    roots = list(dict.fromkeys(holding))
+    sent = len(roots)
+    while True:
+        params = {"budget_bytes": budget_bytes}
+        if roots:
+            params["holding"] = ",".join(roots)
+        url = f"{API}/api/smart-seed/plan?" + urllib.parse.urlencode(params)
+        if len(url) <= MAX_PLAN_URL_BYTES or not roots:
+            break
+        roots.pop()
+    if len(roots) < sent:
+        print(
+            f"[pirateface] smart-seed: the plan request fits {len(roots)} of {sent} held file roots; "
+            f"the rest are not offered for eviction this cycle"
+        )
+    return url
+
+
 def fetch(budget_bytes, holding):
     """The plan for budget_bytes, asking with the held file roots. Raises Unavailable with the message the
     user needs when there is no usable plan: a 404 (the endpoint is not deployed yet), an error status, no
     answer, or a body this client cannot read."""
-    params = {"budget_bytes": budget_bytes}
-    if holding:
-        # Only what fits: the runner skips files the local manifest already holds, so a plan that
-        # knows only part of the holding fetches only what is missing, and the request keeps working
-        # on a node that holds many hundreds of files.
-        holding = list(dict.fromkeys(holding))
-        while holding and len(",".join(holding)) > MAX_HOLDING_BYTES:
-            holding.pop()
-        params["holding"] = ",".join(holding)
-    url = f"{API}/api/smart-seed/plan?" + urllib.parse.urlencode(params)
+    url = _plan_url(budget_bytes, holding)
     try:
         with request(url, 30) as answer:
             body = json.loads(answer.read())
