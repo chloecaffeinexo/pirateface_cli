@@ -139,6 +139,12 @@ def _add_smart_seed_options(fl, budget_required=True):
         "interrupted fetches): ask at startup (default; no terminal, or no answer in 120 s, = keep), delete "
         "them, or keep them to repair by hand. Kept files count against the budget",
     )
+    fl.add_argument(
+        "--name",
+        type=_work_name,
+        help="optional label for this Smart Seeding node, sent with every beat and plan request "
+        "(1 to 24 letters, digits, . _ -)",
+    )
 
 
 def _hashing_threads(value):

@@ -20,6 +20,7 @@ from pirateface.client.files import Unsafe, _file_index, files_in
 from pirateface.client.torrent.session import _get_session
 from pirateface.fleet import apply, heartbeat, plan
 from pirateface.fleet.download import FetchError, _torrent_params, fetch_model
+from pirateface.fleet.node import node_id
 from pirateface.fleet.stats import reporting
 from pirateface.fleet.store import (
     HeldFile,
@@ -155,23 +156,25 @@ def run(args):
         held.load()
     except (OSError, StoreError) as e:
         sys.exit(f"error: could not use the Smart Seeding directory {fleet_dir}: {e}")
+    node = node_id(fleet_dir)
+    name = getattr(args, "name", None)
     handles = {}
     with reporting(args.stats_dir, fleet_dir, handles) as stats:
         try:
             _handle_unrecorded(fleet_dir, held, args.unrecorded or "ask")
         except OSError as e:
             sys.exit(f"error: could not clean up the Smart Seeding directory {fleet_dir}: {e}")
-        _seed(args, fleet_dir, held, handles, stats)
+        _seed(args, fleet_dir, held, handles, stats, node, name)
 
 
-def _seed(args, fleet_dir, held, handles, stats):
+def _seed(args, fleet_dir, held, handles, stats, node, name):
     _resume_held(fleet_dir, held, handles)
     plan_box = {}
     live = _RateSnapshot(handles, plan_box)
-    heartbeat.send(args.budget, held.entries, live)  # the first beat, before the first plan
-    heartbeat.start(args.budget, held, live)
+    heartbeat.send(args.budget, held.entries, live, node, name)  # the first beat, before the first plan
+    heartbeat.start(args.budget, held, live, node, name)
     try:
-        current = plan.fetch(args.budget, held.held_roots())
+        current = plan.fetch(args.budget, held.held_roots(), node, name)
     except plan.Unavailable as e:
         sys.exit(f"error: {e}")
     plan_box["plan"] = current
@@ -182,17 +185,17 @@ def _seed(args, fleet_dir, held, handles, stats):
             ("holding", f"{len(held.entries)} files"),
         ]
     )
-    _loop(args, fleet_dir, held, current, handles, live, plan_box, stats)
+    _loop(args, fleet_dir, held, current, handles, live, plan_box, stats, node, name)
 
 
-def _loop(args, fleet_dir, held, current, handles, live, plan_box, stats):
+def _loop(args, fleet_dir, held, current, handles, live, plan_box, stats, node, name):
     backoff = BACKOFF_START
     while True:
         try:
             _apply(args.budget, current, fleet_dir, held, handles, stats)
             if stats:
                 stats.phase("refreshing")
-            nxt = plan.fetch(args.budget, held.held_roots())
+            nxt = plan.fetch(args.budget, held.held_roots(), node, name)
         except plan.Unavailable as e:
             print(
                 f"[pirateface] smart-seed: {e}; what is held stays seeded. Asking again in {backoff} s.",
@@ -217,7 +220,7 @@ def _loop(args, fleet_dir, held, current, handles, live, plan_box, stats):
         backoff = BACKOFF_START
         current = nxt
         plan_box["plan"] = nxt  # the next beat sees the new plan's in-flight files
-        heartbeat.send(args.budget, held.entries, live)  # a beat after every rotation
+        heartbeat.send(args.budget, held.entries, live, node, name)  # a beat after every rotation
         delay = POLL_SECONDS * random.uniform(1 - JITTER, 1 + JITTER)
         if stats:
             stats.phase("waiting", delay)

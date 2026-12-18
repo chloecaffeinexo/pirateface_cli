@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from pirateface._internal.atomic import write_bytes
+from pirateface.fleet.node import NODE_FILE
 
 MANIFEST = "state.json"
 
@@ -124,7 +125,8 @@ _MANIFEST_TEMP = re.compile(r"\.[0-9a-f]{32}\.part")  # write_bytes' temp file f
 
 def _files_not_held(fleet_dir, entries):
     """Every regular file under the Smart Seeding directory that no entry's file_path names, except the
-    manifest and its temp file. Symlinks are skipped: their bytes live elsewhere."""
+    manifest, the node identity file and the manifest's temp file. Symlinks are skipped: their bytes live
+    elsewhere."""
     root = Path(fleet_dir)
     if not root.is_dir():
         return []
@@ -133,7 +135,7 @@ def _files_not_held(fleet_dir, entries):
     for path in root.rglob("*"):
         if path.is_symlink() or not path.is_file():
             continue
-        if path.parent == root and (path.name == MANIFEST or _MANIFEST_TEMP.fullmatch(path.name)):
+        if path.parent == root and (path.name in (MANIFEST, NODE_FILE) or _MANIFEST_TEMP.fullmatch(path.name)):
             continue
         if path.resolve() not in named:
             found.append(path)
