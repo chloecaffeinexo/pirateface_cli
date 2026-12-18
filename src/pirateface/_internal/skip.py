@@ -7,7 +7,8 @@ excludes the same paths before hashing. Pure path logic; nothing else."""
 import re
 
 SKIP = re.compile(
-    r"(^|/)(\.|__pycache__/|id_(rsa|dsa|ecdsa|ed25519)(-sk)?)|\.(pem|key|ppk|p12|pfx|kdbx|incomplete|lock|part)$"
+    r"(^|/)(\.|__pycache__/|id_(rsa|dsa|ecdsa|ed25519)(?:[-_]sk)?)|\.(pem|key|ppk|p12|pfx|kdbx|incomplete|lock|part)$",
+    re.IGNORECASE,
 )
 
 
