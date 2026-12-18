@@ -79,6 +79,8 @@ def _file_rates(entries, pending, rates, progress):
     file_rates = []
 
     def add(item, default_progress):
+        if len(file_rates) == MAX_ACTIVE_INFOHASHES:
+            return  # the same cap the beat's other lists keep: one entry per file is bounded too
         rate = _file_rate(item, rates, progress, default_progress)
         if rate is None:
             return
