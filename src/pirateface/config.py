@@ -15,9 +15,38 @@ SEEDS = os.environ.get("PIRATEFACE_SEEDS") or os.path.expanduser("~/pirateface-s
 SWARM_NO_INCOMING = flag("PF_NO_INCOMING")
 _LISTEN_OVERRIDE = os.environ.get("PF_LISTEN")
 LISTEN = _LISTEN_OVERRIDE or ("127.0.0.1:0,[::1]:0" if SWARM_NO_INCOMING else "0.0.0.0:0,[::]:0")
-METADATA_TIMEOUT = float(os.environ.get("PF_METADATA_TIMEOUT", "30"))
-STALL_TIMEOUT = float(os.environ.get("PF_STALL_TIMEOUT", "60"))
-PF_ONLY_STALL_TIMEOUT = float(os.environ.get("PF_ONLY_STALL_TIMEOUT", "600"))
+
+# Parsed here, at every Python start (this module is imported by pirateface.pth), so a bad value must
+# never raise: that turns one mistyped environment variable into a traceback out of every Python process
+# on the machine. An unparseable one falls back to its default and is reported by pf when it uses it.
+_TIMEOUT_ERROR = None
+
+
+def _seconds(name, default):
+    """The float seconds in the environment variable name, or its default when the value is not a number.
+
+    A negative or non-finite value is refused the same way: it would make every wait expire at once.
+    The first refusal is kept in _TIMEOUT_ERROR for pf to report.
+    """
+    global _TIMEOUT_ERROR
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        value = None
+    if value is None or not (0 < value < float("inf")):
+        if _TIMEOUT_ERROR is None:
+            _TIMEOUT_ERROR = f"{name}: use a positive number of seconds (got {raw!r})"
+        return default
+    return value
+
+
+METADATA_TIMEOUT = _seconds("PF_METADATA_TIMEOUT", 30.0)
+STALL_TIMEOUT = _seconds("PF_STALL_TIMEOUT", 60.0)
+PF_ONLY_STALL_TIMEOUT = _seconds("PF_ONLY_STALL_TIMEOUT", 600.0)
+TIMEOUT_ERROR = _TIMEOUT_ERROR
 
 
 _ENV_RATE = os.environ.get("PF_MAX_UPLOAD_RATE")

@@ -525,6 +525,13 @@ def _main():
     keep.register(sub)
     args = p.parse_args()
 
+    # Reported once, on every command: config.py cannot raise at import (pirateface.pth imports it at
+    # every Python start), so a value it refused is said here instead of passing silently.
+    from pirateface import config as _config
+
+    if _config.TIMEOUT_ERROR:
+        print(f"[pirateface] {_config.TIMEOUT_ERROR}; using the default", file=sys.stderr)
+
     if args.cmd == "seed":
         if args.budget is not None:
             if args.repo_id or args.folder:
