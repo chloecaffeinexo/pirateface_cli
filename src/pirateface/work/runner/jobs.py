@@ -104,7 +104,13 @@ def _process_job(
         raise
     status, answer = site.complete(key, job["leaseId"], data, manifest, block_proofs, post=post)
     if site.transient(status):
-        raise WorkUnreachable(f"could not submit the torrent: {_said(answer, 'the site could not be reached')}")
+        # The job is fully hashed at this point and its checkpoint is kept, so the next loop turn
+        # resumes the lease and submits again without re-downloading anything: say that phase, and
+        # the status, so "the site could not be reached" is not the whole story (#410).
+        raise WorkUnreachable(
+            f"could not submit the finished job for {job['repoId']} (HTTP {status}): "
+            f"{_said(answer, 'the site could not be reached')}; the hashed work is kept and submitted again"
+        )
     # A 200 body answers only when the site served the request: ok with a known status and no error key.
     # Anything else (empty or non-dict body, error key, unexpected status) is not listed.
     if (
