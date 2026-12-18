@@ -65,14 +65,16 @@ def _get_session():
 def _cleanup():
     if _session is None:
         return
-    # Never block interpreter exit behind a fetch thread holding _lock: give up on the snapshot
-    # and let the OS reclaim files.
-    if not _lock.acquire(timeout=1):
-        return
-    try:
-        handles = [h for h in _handles.values() if isinstance(h, lt.torrent_handle)]
-    finally:
-        _lock.release()
+    # Never block interpreter exit behind a fetch thread holding _lock: give up on the snapshot and let
+    # the OS reclaim the files. close() still runs below, whether or not the snapshot was taken: a session
+    # left alive with its daemon pump thread blocked aborts the interpreter in finalization, which is the
+    # one thing this hook exists to prevent.
+    handles = []
+    if _lock.acquire(timeout=1):
+        try:
+            handles = [h for h in _handles.values() if isinstance(h, lt.torrent_handle)]
+        finally:
+            _lock.release()
     for h in handles:
         with contextlib.suppress(Exception):
             path = Path(h.status().save_path) / h.torrent_file().name()
