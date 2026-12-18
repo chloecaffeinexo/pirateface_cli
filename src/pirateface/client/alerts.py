@@ -53,12 +53,12 @@ def _pump(session, debug):
         for a in session.pop_alerts():
             if isinstance(a, lt.cache_flushed_alert):
                 with _flush:
-                    key = str(a.handle.info_hashes().v1)
+                    key = _key(a.handle)
                     _flush_done[key] = _flush_done.get(key, 0) + 1
                     _flush.notify_all()
             if isinstance(a, lt.save_resume_data_alert):
                 with _resume_cv:
-                    _resume[str(a.handle.info_hashes().v1)] = lt.bencode(a.resume_data)
+                    _resume[_key(a.handle)] = lt.bencode(a.resume_data)
                     _resume_cv.notify_all()
             if isinstance(a, (lt.dht_bootstrap_alert, lt.dht_mutable_item_alert, lt.dht_put_alert)):
                 _dht_alert(a)
@@ -68,8 +68,16 @@ def _pump(session, debug):
                     print(f"[lt] {msg[:220]}", file=sys.stderr, flush=True)
 
 
+def _key(handle):
+    """The torrent's own key for the flush and resume waits: the best infohash (v1 for a v1-only
+    torrent, the v2 hash for anything v2). Keying by v1 alone files every v2-only torrent (each
+    per-file swarm is one) under the same all-zeros hash, so one torrent's flush alert or resume
+    data could answer another's wait."""
+    return str(handle.info_hashes().get_best())
+
+
 def flush_to_disk(h, timeout=30):
-    key = str(h.info_hashes().v1)
+    key = _key(h)
     with _flush_one_at_a_time, _flush:
         before = _flush_done.get(key, 0)
         h.flush_cache()
@@ -79,7 +87,7 @@ def flush_to_disk(h, timeout=30):
 
 def resume_data(h, timeout=10):
     """Bencoded resume data, so a re-added handle trusts what is already on disk instead of re-hashing it."""
-    key = str(h.info_hashes().v1)
+    key = _key(h)
     with _resume_cv:
         _resume.pop(key, None)
         h.save_resume_data()
