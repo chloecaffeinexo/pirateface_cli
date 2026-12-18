@@ -9,6 +9,10 @@ from dataclasses import dataclass
 from pirateface.client.api import request
 from pirateface.config import API
 
+# One file root is ~65 bytes in the holding parameter, and a query string past what stands in front
+# of the site accepts is refused (414/520), which every plan fetch would then read as an outage.
+MAX_HOLDING_BYTES = 8_000
+
 
 class Unavailable(Exception):
     """No usable plan this time: the endpoint is not deployed, errored, unreachable, or answered something
@@ -87,6 +91,12 @@ def fetch(budget_bytes, holding):
     answer, or a body this client cannot read."""
     params = {"budget_bytes": budget_bytes}
     if holding:
+        # Only what fits: the runner skips files the local manifest already holds, so a plan that
+        # knows only part of the holding fetches only what is missing, and the request keeps working
+        # on a node that holds many hundreds of files.
+        holding = list(dict.fromkeys(holding))
+        while holding and len(",".join(holding)) > MAX_HOLDING_BYTES:
+            holding.pop()
         params["holding"] = ",".join(holding)
     url = f"{API}/api/smart-seed/plan?" + urllib.parse.urlencode(params)
     try:
