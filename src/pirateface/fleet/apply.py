@@ -52,11 +52,22 @@ def decide(plan, held, budget_bytes, fleet_dir):
             if (model.infohash, file.path) in held_keys:
                 continue
             need = file.size_bytes
-            # A partial of this very file is not free for another one: its bytes are re-checked by the
-            # fetch (download.py), so it is never evicted here, and only the bytes it does not yet hold
-            # count against the budget.
-            mine = [entry for entry in evict_pool if (entry.infohash, entry.path) == (model.infohash, file.path)]
-            need -= min(need, sum(entry.size_bytes for entry in mine))
+            # A partial of this very file is not free for another one: its bytes are re-checked by
+            # the fetch (download.py), so it is never evicted here, and only the bytes it does not
+            # yet hold count against the budget. The partial is taken from held, not the eviction
+            # pool: the plan's evict list rarely names a partial, and the credit must apply anyway.
+            # It is credited with the bytes on disk now -- the same live measure occupied_bytes uses
+            # for partials -- so the credit and the occupancy cannot disagree.
+            mine = [
+                entry for entry in held if entry.partial and (entry.infohash, entry.path) == (model.infohash, file.path)
+            ]
+            carried = 0
+            for entry in mine:
+                try:
+                    carried += store.allocated_bytes(store.file_path(fleet_dir, entry))
+                except OSError:
+                    carried += entry.size_bytes
+            need -= min(need, carried)
             # Evict only when the file fits after the evictions: a file too big for the budget is
             # skipped without taking anything held down with it.
             evicting = []

@@ -78,6 +78,20 @@ class PriorityHoldings(unittest.TestCase):
             self.assertEqual(decision.evictions, [])
             self.assertEqual([job.model.repo_id for job in decision.jobs], ["first"])
 
+    def test_a_partial_no_evict_list_names_is_still_credited(self):
+        # plan.evict is often empty: the partial's bytes must count toward the fetch anyway, or a
+        # partially downloaded file that fills the budget can never be finished.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            partial = HeldFile("weights", "first", "first", "first", "first", 5, partial=True)
+            file_path(root, partial).parent.mkdir(parents=True)
+            file_path(root, partial).write_bytes(b"x" * 5)
+            plan = Plan(10, 10, (self.model("first"),), ())
+            decision = decide(plan, [partial], 10, root)
+            self.assertEqual(decision.evictions, [])
+            self.assertEqual([job.model.repo_id for job in decision.jobs], ["first"])
+            self.assertEqual(decision.skipped, [])
+
     def test_oversized_download_does_not_evict_anything(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
