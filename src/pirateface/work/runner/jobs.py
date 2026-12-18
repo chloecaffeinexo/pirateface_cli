@@ -15,8 +15,13 @@ from pirateface.work.runner.helpers import _job_size, _said
 
 def _release(key, job, post=None):
     """Give the lease back, best effort: unanswered, the lease lapses on its own. Never masks the
-    outcome the caller is already deciding."""
-    site.release(key, job["leaseId"], post=post)
+    outcome the caller is already deciding.
+
+    Broad on purpose. site.release answers in many ways this client cannot use -- api.post parses the
+    body with json.loads, so a 200 whose body is HTML from a proxy raises JSONDecodeError, and that is a
+    ValueError, which none of the runner's arms catch. A refused job must still report its refusal."""
+    with contextlib.suppress(Exception):
+        site.release(key, job["leaseId"], post=post)
 
 
 def _process_job(
