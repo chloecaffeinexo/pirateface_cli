@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 
 from pirateface._internal.http import request as _http_request
-from pirateface.seed.clients.common import KEYED, LoginRefused, tracker_update_loop
+from pirateface.seed.clients.common import KEYED, LoginRefused, tracker_update_loop, warn_plain_http
 
 
 class Transmission:
@@ -19,6 +19,7 @@ class Transmission:
         self.url = url.rstrip("/") + ("" if url.endswith("/rpc") else "/transmission/rpc")
         self.headers = {"Content-Type": "application/json"}
         if os.environ.get("TR_AUTH"):
+            warn_plain_http(self.url, "TR_AUTH")
             self.headers["Authorization"] = "Basic " + base64.b64encode(os.environ["TR_AUTH"].encode()).decode()
         self.version = self.rpc("session-get", {"fields": ["rpc-version"]}).get("rpc-version", 0)
 

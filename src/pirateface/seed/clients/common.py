@@ -1,6 +1,8 @@
 """Shared pieces for the user's torrent clients: the refusal error, the Pirate Face tracker regexes and HELP."""
 
 import re
+import sys
+import urllib.parse
 from enum import StrEnum
 
 HELP = (
@@ -27,6 +29,18 @@ class RecheckStatus(StrEnum):
 
 PIRATEFACE = re.compile(r"^(udp|https?)://tracker\.pirateface\.co[:/]")
 KEYED = re.compile(r"^https?://tracker\.pirateface\.co:6970/[0-9a-f]+/announce$")
+
+
+def warn_plain_http(url, what):
+    """Say once when a torrent client login would cross the network unencrypted: an http:// host
+    that is not this machine. https:// works for both clients already; nothing is changed here."""
+    split = urllib.parse.urlsplit(url)
+    if split.scheme == "http" and (split.hostname or "") not in ("localhost", "127.0.0.1", "::1"):
+        print(
+            f"[pirateface] {split.hostname} is not this machine, so the {what} login is sent unencrypted; "
+            "prefer an https:// host or a tunnel",
+            file=sys.stderr,
+        )
 
 
 def is_pirateface(urls):

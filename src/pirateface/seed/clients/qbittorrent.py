@@ -12,7 +12,14 @@ import uuid
 
 from pirateface._internal.http import request as _http_request
 from pirateface.seed import package
-from pirateface.seed.clients.common import KEYED, AlreadyPresent, LoginRefused, RecheckStatus, tracker_update_loop
+from pirateface.seed.clients.common import (
+    KEYED,
+    AlreadyPresent,
+    LoginRefused,
+    RecheckStatus,
+    tracker_update_loop,
+    warn_plain_http,
+)
 
 
 def _field(boundary, name, *, filename=None, content_type=None):
@@ -50,6 +57,7 @@ class QBittorrent:
         self.op.addheaders = [("Referer", self.base)]
         # No login needed when "Bypass authentication for clients on localhost" is on.
         if os.environ.get("QBT_USER"):
+            warn_plain_http(self.base, "qBittorrent")
             self.call("auth/login", {"username": os.environ["QBT_USER"], "password": os.environ.get("QBT_PASS", "")})
         try:
             self.call("app/version")
