@@ -5,10 +5,11 @@ from pirateface.work.errors import Oversize
 
 
 def _job_size(job, max_bytes):
-    # A size the site sent that is not a number (a string, a bool) cannot be totalled either: the same
-    # refusal as no size at all, not a TypeError out of sum(). Saved leases get this check in state.py already.
+    # A size the site sent that is not a whole number (a string, a bool, a float with NaN or inf)
+    # cannot be totalled or compared safely either, and state.py's saved-lease check accepts ints
+    # only: the same refusal as no size at all, so a fresh lease and a resumed one cannot disagree.
     sizes = [f.get("size") for f in job["files"]]
-    if any(s is None or isinstance(s, bool) or not isinstance(s, (int, float)) for s in sizes):
+    if any(s is None or not isinstance(s, int) or isinstance(s, bool) for s in sizes):
         # Refused with or without a cap: a lease that does not say how big it is cannot be checked against one,
         # and it cannot even be totalled for the line printed below.
         raise Oversize(f"{job['repoId']}: the lease does not say how big its files are")
