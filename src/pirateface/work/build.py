@@ -6,15 +6,32 @@ import time
 from pirateface import ui
 from pirateface._internal.folders import packing_name
 from pirateface._internal.skip import kept_files
-from pirateface.seed import hybrid
+from pirateface.seed import hybrid, package
 from pirateface.work import checkpoint, source
 from pirateface.work.errors import WorkError, WorkUnreachable
 from pirateface.work.renewal import Lease
 from pirateface.work.resumable_hash import ResumableSHA256
 
 
+def _portable(repo_id, files):
+    """The leased files whose paths a torrent may list, refusing the repo when any of them may not.
+
+    pf submit runs the same check on the folder it stages (package.unportable), so a name one path refuses
+    cannot be published by the other. pf work cannot fix a name the way the user could: it streams the
+    bytes from Hugging Face and never writes the file, so renaming would change what the torrent holds.
+
+    Refusing the whole repo beats dropping the offending file: the site's manifest for the job still names
+    every file, so a torrent built from a subset does not match it, and a torrent built with the path as
+    given is one some clients cannot write. The lease is released and the row comes back to the queue with
+    a reason, rather than failing at submit after the whole model has been streamed.
+    """
+    problems = package.unportable([f["path"] for f in files])
+    if problems:
+        raise WorkError(f"{repo_id}: the leased files have paths a torrent can't list: {'; '.join(problems[:3])}")
+    return files
+
+
 def _piece_checkpoints():
-    """Probe whether resumable hashing is available."""
     try:
         ResumableSHA256()
         piece_checkpoints = True
@@ -87,7 +104,7 @@ def build(
     threads=1,
 ):
     """Stream a job with piece checkpoints or file-boundary checkpoints."""
-    job = {**job, "files": kept_files(job["files"])}
+    job = {**job, "files": _portable(job["repoId"], kept_files(job["files"]))}
     if not job["files"]:
         raise WorkError(f"{job['repoId']}: every leased file is excluded from the torrent; nothing to build")
     repo, revision = job["repoId"], job["revision"]
