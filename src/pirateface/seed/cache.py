@@ -1,6 +1,7 @@
 """pf seed --hf-cache: class every model in the Hugging Face cache as seed, submit or skip, then do it, asking per model."""
 
 import enum
+import hashlib
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -86,10 +87,19 @@ def plan_cache():
                 continue
             # The snapshot link names the blob by its hash; huggingface_hub 2.x links that blob on to a
             # shared store under another name, so follow one level only. A real file (symlinks off, or a
-            # cache that stores small files directly) has no blob name to compare, and is left to the
-            # submit path's own SHA-256 check rather than counted as differing here.
+            # cache that stores small files directly) has no blob name to compare: a non-LFS file is
+            # small, so its bytes are checked against the git blob sha1 the way the download hook does
+            # (huggingface/hook.py) -- the submit path itself only checks LFS files. A real LFS file is
+            # left to that submit-path SHA-256 check, so no gigabytes are hashed here.
             blob = local.readlink() if local.is_symlink() else local.resolve()
-            bad += local.is_symlink() and blob.name != want
+            if local.is_symlink():
+                bad += blob.name != want
+            elif not is_lfs:
+                h = hashlib.sha1(b"blob %d\0" % local.stat().st_size)
+                with local.open("rb") as f:
+                    while chunk := f.read(1 << 20):
+                        h.update(chunk)
+                bad += h.hexdigest() != want
         need = hub.required_file(lic, licenses)
         if bad:
             yield row(PlanStatus.SKIP, f"{bad} files differ from Hugging Face", size)
