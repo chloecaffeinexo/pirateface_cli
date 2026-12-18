@@ -37,6 +37,9 @@ def _get_session():
             "min_announce_interval": 60,
             # The session destructor waits on UPnP unmapping the router port, which can take 20s+ and outlast Ctrl-C.
             "enable_upnp": False,
+            # NAT-PMP opens the same router port by the other protocol, and libtorrent leaves it on. The
+            # README promises no port is opened for a downloading client; UPnP alone did not deliver that.
+            "enable_natpmp": False,
             # LAN multicast peer discovery is unused (swarms use the site tracker + web seed) and leaks infohashes.
             "enable_lsd": False,
             # Bound the session's anonymous heap: multi-gigabyte models use 64 MiB pieces whose in-flight

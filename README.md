@@ -109,7 +109,7 @@ A pointer keeps up to 4 torrents, newest first; publishing keeps what others pub
 | `PF_STALL_TIMEOUT` | seconds of no progress before a download gives up (default 60) |
 | `PF_ONLY_STALL_TIMEOUT` | the stall budget when the swarm is the only path (default 600) |
 
-Downloads use libtorrent's defaults: listen on `0.0.0.0:0,[::]:0` (change via `PF_LISTEN`; bind loopback only via `PF_NO_INCOMING`), DHT peer discovery (LSD is disabled), and uncapped upload while downloading. UPnP port mapping is disabled, and no port is opened for a downloading client.
+Downloads use libtorrent's defaults: listen on `0.0.0.0:0,[::]:0` (change via `PF_LISTEN`; bind loopback only via `PF_NO_INCOMING`), DHT peer discovery (LSD is disabled), and uncapped upload while downloading. UPnP and NAT-PMP port mapping are both disabled, and no port is opened for a downloading client.
 
 These settings also apply in Hugging Face hook mode, where no CLI flags are parsed: `PF_NO_UPLOAD`, `PF_MAX_UPLOAD_RATE` and `PF_NO_DHT` become the session's defaults, and explicit `pf download` flags still override them. In hook mode the fetched torrent stays open (and seeding) for the life of the Python process unless capped or disabled, so a long-running process such as a training run uploads at no limit unless you set one.
 
