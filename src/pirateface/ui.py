@@ -195,10 +195,11 @@ def from_index(filename, size, build, checked_by="Hugging Face"):
 
 
 def from_hf(filename, reason=None):
-    if reason:
-        with _lock:
-            _download_counts["hf"] += 1
-        note("hf", f"{filename}  from Hugging Face ({reason})")
+    """A file Hugging Face served because the swarm could not. Counted and said for every fallback:
+    an empty reason (a bare Unavailable) still counts, with no reason in the line."""
+    with _lock:
+        _download_counts["hf"] += 1
+    note("hf", f"{filename}  from Hugging Face ({reason})" if reason else f"{filename}  from Hugging Face")
 
 
 def download_summary():
