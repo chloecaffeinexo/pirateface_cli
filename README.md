@@ -9,17 +9,6 @@ Downloads HF models over BitTorrent from [Pirate Face](https://pirateface.co) se
   <a href="https://github.com/dmitryrn"><img src="https://github.com/dmitryrn.png" width="48" height="48" alt="dmitryrn"></a>
   <a href="https://github.com/AndriiZvorygin"><img src="https://github.com/AndriiZvorygin.png" width="48" height="48" alt="AndriiZvorygin"></a>
   <a href="https://github.com/chloecaffeinexo"><img src="https://github.com/chloecaffeinexo.png" width="48" height="48" alt="chloecaffeinexo"></a>
-  <a href="https://github.com/Ashwin-Iyer1"><img src="https://github.com/Ashwin-Iyer1.png" width="48" height="48" alt="Ashwin-Iyer1"></a>
-  <a href="https://github.com/gl00mt1t4n"><img src="https://github.com/gl00mt1t4n.png" width="48" height="48" alt="gl00mt1t4n"></a>
-  <a href="https://github.com/KarlaS99"><img src="https://github.com/KarlaS99.png" width="48" height="48" alt="KarlaS99"></a>
-  <a href="https://github.com/nealrauhauser"><img src="https://github.com/nealrauhauser.png" width="48" height="48" alt="nealrauhauser"></a>
-  <a href="https://github.com/nfriedly"><img src="https://github.com/nfriedly.png" width="48" height="48" alt="nfriedly"></a>
-  <a href="https://github.com/omi-key"><img src="https://github.com/omi-key.png" width="48" height="48" alt="omi-key"></a>
-  <a href="https://github.com/petalas"><img src="https://github.com/petalas.png" width="48" height="48" alt="petalas"></a>
-  <a href="https://github.com/RIPPERONInCHEEZ"><img src="https://github.com/RIPPERONInCHEEZ.png" width="48" height="48" alt="RIPPERONInCHEEZ"></a>
-  <a href="https://github.com/vincentkoc"><img src="https://github.com/vincentkoc.png" width="48" height="48" alt="vincentkoc"></a>
-  <a href="https://github.com/visorcraft"><img src="https://github.com/visorcraft.png" width="48" height="48" alt="visorcraft"></a>
-  <a href="https://github.com/yuvadm"><img src="https://github.com/yuvadm.png" width="48" height="48" alt="yuvadm"></a>
 </p>
 
 ## Install
@@ -173,4 +162,3 @@ uv run --group dev ruff check
 - Fix problems where they start rather than adding special cases around them.
 - If Pirate Face can't be reached, say so and carry on. Never crash, and never write outside the model folder.
 - Add your Pirate Face username to the PR so we can credit you.
-
