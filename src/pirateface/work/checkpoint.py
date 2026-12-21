@@ -90,6 +90,16 @@ def load_progress(job, plen, proofs, name=None):
             f["path"] != entry[0] or f["size"] != entry[1] for f, entry in zip(done, entries, strict=False)
         ):
             raise ValueError("saved files do not match the job")
+        for f, entry in zip(done, entries, strict=False):
+            saved_sha = f.get("sha256")
+            if (
+                not isinstance(saved_sha, str)
+                or len(saved_sha) != 64
+                or any(c not in "0123456789abcdef" for c in saved_sha)
+            ):
+                raise ValueError(f"saved file SHA-256 is malformed for {f['path']}")
+            if entry[2] is not None and saved_sha != entry[2]:
+                raise ValueError(f"saved file SHA-256 does not match the job for {f['path']}")
         partial = saved.get("partial")
         if partial is not None:
             if len(done) >= len(entries) or not isinstance(partial, dict):
